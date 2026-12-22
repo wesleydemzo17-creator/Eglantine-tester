@@ -20,7 +20,7 @@
 #include <tuple>
 #include <vector>
 #include <boost/container/small_vector.hpp>
-#ifdef __linux__
+#if defined(__linux__) && (!defined(__ANDROID__) || __ANDROID_API__ >= 33)
 #include <dlfcn.h>
 #include <execinfo.h>
 #endif
@@ -1815,7 +1815,7 @@ void TextureCache<P>::DownloadMemory(DAddr cpu_addr, size_t size) {
                              image.unswizzled_size_bytes, pending.size(), elapsed, prior_wait_us);
                 }
             }
-#ifdef __linux__
+#if defined(__linux__) && (!defined(__ANDROID__) || __ANDROID_API__ >= 33)
         if (split_trace && size == 4096 && slot_images[pending.front().image_id].info.size.width >= 2000 &&
             slot_images[pending.front().image_id].info.size.height >= 1000 &&
             (elapsed >= 10000 || prior_wait_us >= 10000)) {
