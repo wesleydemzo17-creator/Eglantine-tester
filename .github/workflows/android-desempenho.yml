@@ -1,0 +1,57 @@
+name: android-desempenho
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [android-desempenho]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: android-arm64-desempenho
+    runs-on: ubuntu-24.04
+    env:
+      GIT_TAG_NAME: 1.1.0-desempenho
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-build
+        with:
+          platform: android-arm64-desempenho
+          sha: ${{ github.sha }}
+          refspec: android-desempenho
+          tag: 1.1.0-desempenho
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Install Android dependencies
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ccache glslang-tools spirv-tools > /dev/null
+          sdkmanager="${ANDROID_SDK_ROOT:-$ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" --install "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.31.5"
+      - name: Build APK
+        working-directory: src/android
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon \
+            -PappId=dev.eglantine.eglantine_emulator \
+            "-PYUZU_ANDROID_ARGS=-DUSE_CCACHE=ON -DYUZU_BUILD_PRESET=optimized -DENABLE_LTO=ON -DYUZU_DOWNLOAD_ANDROID_VVL=OFF" \
+            assembleMainlineRelease
+          apk=$(find app/build/outputs/apk/mainline/release -name '*.apk' -print -quit)
+          [ -n "$apk" ] || { echo "Gradle produced no APK" >&2; exit 1; }
+          cp "$apk" "$GITHUB_WORKSPACE/eglantine-desempenho-arm64.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: eglantine-desempenho-apk
+          path: eglantine-desempenho-arm64.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
